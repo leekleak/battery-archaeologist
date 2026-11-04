@@ -1,8 +1,10 @@
 package com.leekleak.batteryarcheologist.ui.state
 
+import android.net.Uri
 import com.leekleak.batteryarcheologist.core.model.ShizukuState
 import com.leekleak.batteryarcheologist.data.ReportData
 import com.leekleak.batteryarcheologist.data.SavedReport
+import com.leekleak.batteryarcheologist.tracking.TrackingStatus
 import com.leekleak.batteryarcheologist.ui.navigation.ContentTab
 
 /** Progress and failure state for the capture/import action. */
@@ -20,7 +22,7 @@ sealed interface ResetStatus {
 }
 
 /** Privileged action deferred until Shizuku becomes ready. */
-enum class PrivilegedAction { CAPTURE, RESET }
+enum class PrivilegedAction { CAPTURE, RESET, START_TRACKING }
 
 /** Raw checkin text shown in a bottom sheet, with its saved metadata if any. */
 data class RawSheetState(
@@ -49,16 +51,19 @@ data class AppUiState(
     val selectedTab: ContentTab = ContentTab.TIMELINE,
     val pendingAction: PrivilegedAction? = null,
     val rawSheet: RawSheetState? = null,
+    val tracking: TrackingStatus = TrackingStatus.Idle,
 ) {
     val isBusy: Boolean
         get() = captureStatus is CaptureStatus.Running ||
             resetStatus is ResetStatus.Running ||
-            reportLoading
+            reportLoading ||
+            tracking is TrackingStatus.Starting ||
+            tracking is TrackingStatus.Stopping
 }
 
 /** One-shot events that must not be replayed after configuration changes. */
 sealed interface UiEffect {
-    data class ShareReport(val name: String) : UiEffect
+    data class ShareReport(val uri: Uri) : UiEffect
     data class Message(val text: String) : UiEffect
     data object OpenPermission : UiEffect
     data object ClosePermission : UiEffect

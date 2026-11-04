@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Continuous tracking notification -->
+    <string name="tracking_notification_channel">Continuous tracking</string>
+    <string name="tracking_notification_channel_description">Samples battery statistics every minute and stitches them across resets.</string>
+    <string name="tracking_notification_title">Continuous tracking</string>
+    <string name="tracking_notification_waiting">Waiting for the first sample…</string>
+    <string name="tracking_notification_active">%1$s · %2$s · %3$s</string>
+    <string name="tracking_notification_interrupted">Tracking interrupted · open the app to resume</string>
+    <string name="tracking_notification_starting">Starting…</string>
+    <string name="tracking_notification_stopping">Stopping…</string>
+    <string name="tracking_notification_idle">Not tracking</string>
+    <string name="tracking_notification_stop">Stop</string>
+    <string name="report_origin_continuous">Continuous</string>
+</resources>

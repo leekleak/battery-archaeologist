@@ -10,11 +10,12 @@ import org.junit.Test
 class AppListModelTest {
 
     @Test
-    fun `pinned apps move to the top alphabetically and leave the ranked list`() {
+    fun `pinned apps move to the top in power order and leave the ranked list`() {
+        // Ordered the way the repository ranks it: highest mAh first.
         val apps = listOf(
-            usage("com.zeta", uid = 1),
-            usage("com.beta", uid = 2),
-            usage("com.alpha", uid = 3),
+            usage("com.zeta", uid = 1, mah = 40f),
+            usage("com.alpha", uid = 3, mah = 12f),
+            usage("com.beta", uid = 2, mah = 2f),
         )
         val labels = mapOf(
             "com.zeta" to "Zeta",
@@ -28,7 +29,8 @@ class AppListModelTest {
             labelsByPackage = labels,
         )
 
-        assertEquals(listOf("Alpha", "Zeta"), sections.pinned.map { it.displayName })
+        // Zeta stays ahead of Alpha even though it sorts after it alphabetically.
+        assertEquals(listOf("Zeta", "Alpha"), sections.pinned.map { it.displayName })
         assertEquals(listOf("com.beta"), sections.apps.map { it.usage.app.name })
     }
 
@@ -89,14 +91,14 @@ class AppListModelTest {
         assertEquals("com.example.video", fallbackAppName("com.example.video"))
     }
 
-    private fun usage(name: String, uid: Int): AppUsage = AppUsage(
+    private fun usage(name: String, uid: Int, mah: Float = 0f): AppUsage = AppUsage(
         app = BatteryStats.App(name = name, uid = uid),
         power = AppPowerStat(
             name = name,
             uid = uid,
-            devicePowerMah = 0f,
+            devicePowerMah = mah,
             devicePowerPct = 0f,
-            hasDevicePower = false,
+            hasDevicePower = mah > 0f,
         ),
     )
 }

@@ -23,6 +23,19 @@ development oracle. It is not built into the app.
 5. The app validates the capture with `CheckinInspector` and will hand it to the
    Kotlin Battery Historian parser.
 
+## Continuous tracking
+
+`ContinuousTrackingService` is a `specialUse` foreground service that samples
+`dumpsys batterystats --checkin` every 60 seconds. The no-history form keeps
+each sample small; `start_clock_time_msec` plus stable CPU-counter decreases
+drive reset detection. `ContinuousStitcher` turns cumulative counters into
+signed corrections, with full-counter rebases only at real resets, so totals
+survive Android resetting battery stats without inflating on heuristic power
+fluctuations. Sessions are
+stored under `files/reports/<stamp>-continuous/` and opened through the normal
+report viewer using a synthesized `HistoryResult` (battery, charging, reset
+rows) plus stitched app totals. See `docs/continuous-tracking.md`.
+
 ## Parser pipeline (planned)
 
 ```
@@ -62,8 +75,11 @@ The parser must warn and degrade rather than crash on unknown sections.
 - Report viewer: three tabs (Timeline, Apps, Other) with Timeline as the default,
   a back action, and the `content_screen` host. It has no capture action; report
   contents load only when the viewer destination opens.
-- Capture or reset without Shizuku opens `PermissionKey`; once the state is
-  Ready the deferred action runs and the app returns to the home.
+- Continuous tracking runs from a card on the reports home. The active session
+  is a saved report with a Live badge; opening it reloads once per sample.
+- Capture, reset, or starting tracking without Shizuku opens `PermissionKey`;
+  once the state is Ready the deferred action runs and the app returns to the
+  home.
 - Raw reports open in a modal sheet from the home (`raw_capture`), for saved
   reports and the latest unsaved capture.
 - Reports can be reopened and re-parsed; text/zip bugreports and raw checkin

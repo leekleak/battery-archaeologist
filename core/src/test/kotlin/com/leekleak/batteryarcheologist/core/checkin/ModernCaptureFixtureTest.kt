@@ -6,6 +6,7 @@ import com.leekleak.batteryarcheologist.core.history.parseutils.HistoryParser
 import com.leekleak.batteryarcheologist.core.history.parseutils.HistorySummaryFormat
 import com.leekleak.batteryarcheologist.proto.batterystats.BatteryStats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,5 +68,20 @@ class ModernCaptureFixtureTest {
         assertEquals(listOf(364800L, 460800L, 556800L), system.global_cpu_freq!!.freq_khz)
         assertEquals(53152260f, system.global_wifi_multicast!!.total_time_msec!!, 0f)
         assertEquals("VDD_CX", system.resource_power_manager.single().name)
+    }
+
+    @Test
+    fun `current stats parse without the history section`() {
+        val withoutHistory = raw.lineSequence()
+            .filterNot { line -> line.startsWith("9,h,") || line.startsWith("9,hsp,") }
+            .joinToString("\n")
+
+        val checkin = CheckinParser.parse(withoutHistory, emptyList())
+
+        assertEquals(emptyList<String>(), checkin.errors)
+        val stats = checkNotNull(checkin.stats)
+        assertTrue(stats.app.isNotEmpty())
+        assertNotNull(stats.system?.battery?.start_clock_time_msec)
+        assertTrue(stats.system?.power_use_summary != null || stats.system?.battery != null)
     }
 }

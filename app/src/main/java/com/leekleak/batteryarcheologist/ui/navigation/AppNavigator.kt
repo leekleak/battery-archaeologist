@@ -44,8 +44,9 @@ class AppNavigator(initial: List<NavKey> = listOf(ReportsKey)) {
         private const val REPORTS_ENCODED = "reports"
         private const val PERMISSION_ENCODED = "permission"
         private const val VIEWER_PREFIX = "viewer:"
+        private const val PINNED_USAGE_PREFIX = "pinnedUsage:"
 
-        /** Saves keys as stable strings: `reports`, `permission` or `viewer:<name>`. */
+        /** Saves keys as stable strings: `reports`, `permission`, `viewer:<name>` or `pinnedUsage:<name>`. */
         val Saver: Saver<AppNavigator, Any> = listSaver(
             save = { navigator -> navigator.backStack.map { it.encode() } },
             restore = { encoded: List<String> ->
@@ -57,6 +58,7 @@ class AppNavigator(initial: List<NavKey> = listOf(ReportsKey)) {
             ReportsKey -> REPORTS_ENCODED
             PermissionKey -> PERMISSION_ENCODED
             is ReportViewerKey -> "$VIEWER_PREFIX$reportName"
+            is PinnedUsageKey -> "$PINNED_USAGE_PREFIX$reportName"
             else -> REPORTS_ENCODED
         }
 
@@ -65,6 +67,9 @@ class AppNavigator(initial: List<NavKey> = listOf(ReportsKey)) {
             encoded == PERMISSION_ENCODED -> PermissionKey
             encoded.startsWith(VIEWER_PREFIX) && encoded.length > VIEWER_PREFIX.length ->
                 ReportViewerKey(encoded.removePrefix(VIEWER_PREFIX))
+            encoded.startsWith(PINNED_USAGE_PREFIX) &&
+                encoded.length > PINNED_USAGE_PREFIX.length ->
+                PinnedUsageKey(encoded.removePrefix(PINNED_USAGE_PREFIX))
             else -> ReportsKey
         }
     }

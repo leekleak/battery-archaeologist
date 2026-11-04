@@ -59,6 +59,14 @@ Shizuku config entry with `flags: 2`, and restarts the server.
 ./scripts/ready.sh
 ```
 
+Continuous tracking has its own end-to-end check. It starts a session, waits
+for samples, forces a real `batterystats --reset`, verifies the app continues,
+stops, and opens the finished report:
+
+```bash
+./scripts/tracking-smoke.sh
+```
+
 This boots the emulator, installs/starts Shizuku, builds/installs the app, seeds
 permission, launches the app, and waits for the reports home with at least one
 saved report.

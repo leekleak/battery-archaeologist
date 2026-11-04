@@ -38,9 +38,14 @@ Reusing and adapting that code is allowed with attribution.
       (`ui/components/FancySurfaces.kt`): icon + Google Sans title headers,
       rounded tonal cards, and end-aligned action rows. The reset/delete
       confirmations, the timeline filter, the raw capture viewer and the app
-      detail sheet all use them. `res/font/google_sans_flex.ttf` is bundled
-      from Traffic Light and applied to those headers only; the rest of the app
-      keeps stock Material typography.
+      detail sheet all use them.
+- [x] Google Sans is used for the hero label, section headings, and fancy
+      sheet/dialog titles; body, metadata, buttons and list rows keep stock
+      Material typography.
+- [x] Reports home hierarchy follows Traffic Light: a centered capture hero
+      (MaterialShapes cookie, radial glow, press-scale and haptics), import and
+      reset in one compact row, a plain section heading, and slim report rows
+      whose raw/share/delete actions live in a bottom sheet.
 
 ## Required (done)
 
@@ -55,7 +60,6 @@ Reusing and adapting that code is allowed with attribution.
 
 ## Next
 
-- [ ] Use `MaterialShapes` for hero cards and the capture action.
 - [ ] Animate tab selection, card expansion, capture progress, and home/viewer
       navigation.
 - [ ] Audit contrast in light and dark themes after each change.

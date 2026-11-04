@@ -27,8 +27,9 @@ import com.leekleak.batteryarcheologist.ui.theme.BatteryArcheologistTheme
  * stacked vertically, and the page itself scrolls vertically. Horizontal drags
  * move the cursor; vertical drags are left to the enclosing scroll container.
  *
- * The value readout is a separate overlay owned by [TimelineTab], so it stays
- * visible while this (potentially very tall) chart scrolls.
+ * The value readout is a separate card pinned below this chart by
+ * [TimelineTab], so it stays visible while this (potentially very tall) chart
+ * scrolls above it.
  */
 @Composable
 fun TimelineScreen(

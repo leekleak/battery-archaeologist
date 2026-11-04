@@ -30,18 +30,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.leekleak.batteryarcheologist.R
+import com.leekleak.batteryarcheologist.data.ContinuousReport
 import com.leekleak.batteryarcheologist.data.SharedPreferencesTimelineFilterStore
+import com.leekleak.batteryarcheologist.tracking.TrackingStatus
 import com.leekleak.batteryarcheologist.ui.apps.AppLabelResolver
 import com.leekleak.batteryarcheologist.ui.apps.AppsScreen
 import com.leekleak.batteryarcheologist.ui.components.AppScaffold
 import com.leekleak.batteryarcheologist.ui.components.BottomBar
+import com.leekleak.batteryarcheologist.ui.components.FancySectionCard
 import com.leekleak.batteryarcheologist.ui.components.SectionCard
+import com.leekleak.batteryarcheologist.ui.components.SummaryRow
+import com.leekleak.batteryarcheologist.ui.components.formatBytes
+import com.leekleak.batteryarcheologist.ui.components.formatTimestamp
 import com.leekleak.batteryarcheologist.ui.navigation.ContentTab
 import com.leekleak.batteryarcheologist.ui.other.OtherScreen
 import com.leekleak.batteryarcheologist.ui.state.AppUiState
 import com.leekleak.batteryarcheologist.ui.timeline.TimelineFilterButton
 import com.leekleak.batteryarcheologist.ui.timeline.TimelineTab
 import dev.chrisbanes.haze.rememberHazeState
+import java.time.Duration
 
 /**
  * Report viewer destination.
@@ -54,6 +61,7 @@ fun ReportViewerScreen(
     state: AppUiState,
     onSelectTab: (ContentTab) -> Unit,
     onTogglePin: (String) -> Unit,
+    onOpenPinnedUsage: () -> Unit,
     appLabelResolver: AppLabelResolver,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -115,6 +123,25 @@ fun ReportViewerScreen(
                 onRetry = onRetry,
             )
         } else {
+            val continuous = report.continuous
+            val tracking = state.tracking
+            val liveSession = continuous != null && continuous.active && when (tracking) {
+                is TrackingStatus.Active -> tracking.sessionName == continuous.sessionName
+                is TrackingStatus.Starting -> tracking.sessionName == continuous.sessionName
+                is TrackingStatus.Stopping -> tracking.sessionName == continuous.sessionName
+                else -> false
+            }
+            val continuousSummary: (@Composable () -> Unit)? = if (continuous != null) {
+                {
+                    ContinuousSummaryCard(
+                        continuous = continuous,
+                        live = liveSession,
+                    )
+                }
+            } else {
+                null
+            }
+
             when (state.selectedTab) {
                 ContentTab.TIMELINE -> TimelineTab(
                     report = report,
@@ -127,6 +154,7 @@ fun ReportViewerScreen(
                         timelineFilterStore.save(applied)
                         timelineFilterSheetOpen = false
                     },
+                    summary = continuousSummary,
                 )
                 ContentTab.APPS -> AppsScreen(
                     report = report,
@@ -134,6 +162,7 @@ fun ReportViewerScreen(
                     pinnedApps = state.pinnedApps,
                     onTogglePin = onTogglePin,
                     appLabelResolver = appLabelResolver,
+                    onOpenPinnedUsage = onOpenPinnedUsage,
                 )
                 ContentTab.OTHER -> OtherScreen(report, contentPadding)
             }
@@ -226,6 +255,93 @@ private fun ViewerError(
             modifier = Modifier.testTag("btn_retry_report"),
         ) {
             Text(stringResource(R.string.action_retry))
+        }
+    }
+}
+
+/**
+ * Stitched-session summary pinned above the Timeline chart.
+ *
+ * The history of a continuous session is synthetic, so the chart alone cannot
+ * explain how complete the session is. This card exposes the sampling coverage
+ * and the session's own storage/error state.
+ */
+@Composable
+private fun ContinuousSummaryCard(
+    continuous: ContinuousReport,
+    live: Boolean,
+) {
+    val log = continuous.log
+    val interrupted = continuous.active && !live
+    val status = stringResource(
+        when {
+            live -> R.string.tracking_status_live
+            interrupted -> R.string.tracking_status_interrupted
+            else -> R.string.tracking_status_finished
+        },
+    )
+    val unknown = stringResource(R.string.label_unknown)
+    val unknownTime = stringResource(R.string.label_unknown_time)
+    val firstBattery = log.firstBatteryLevel
+    val lastBattery = log.lastBatteryLevel
+    val battery = when {
+        firstBattery != null && lastBattery != null ->
+            stringResource(R.string.tracking_battery_range, firstBattery, lastBattery)
+
+        firstBattery != null -> stringResource(R.string.tracking_battery_percent, firstBattery)
+        lastBattery != null -> stringResource(R.string.tracking_battery_percent, lastBattery)
+        else -> unknown
+    }
+    val durationMs = continuous.endedAt
+        ?.let { Duration.between(continuous.startedAt, it).toMillis() }
+        ?: log.durationMs
+
+    FancySectionCard(
+        modifier = Modifier.testTag("continuous_summary"),
+        title = stringResource(R.string.tracking_summary_title),
+        subtitle = status,
+    ) {
+        SummaryRow(
+            stringResource(R.string.tracking_label_started),
+            formatTimestamp(continuous.startedAt, unknownTime),
+        )
+        continuous.endedAt?.let { endedAt ->
+            SummaryRow(
+                stringResource(R.string.tracking_label_ended),
+                formatTimestamp(endedAt, unknownTime),
+            )
+        }
+        SummaryRow(
+            stringResource(R.string.tracking_label_duration),
+            formatTrackingDuration(durationMs),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_samples),
+            stringResource(
+                R.string.tracking_samples_of,
+                log.successfulSampleCount,
+                log.expectedSampleCount,
+            ),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_gaps),
+            log.gapCount.toString(),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_resets),
+            log.resetCount.toString(),
+        )
+        SummaryRow(stringResource(R.string.tracking_label_battery), battery)
+        SummaryRow(
+            stringResource(R.string.tracking_label_storage),
+            formatBytes(continuous.storageBytes),
+        )
+        continuous.lastError?.let { message ->
+            Text(
+                text = stringResource(R.string.tracking_last_error_value, message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

@@ -7,6 +7,8 @@ import com.leekleak.batteryarcheologist.core.model.ShizukuState
 import com.leekleak.batteryarcheologist.data.PinnedAppsStore
 import com.leekleak.batteryarcheologist.data.ReportRepository
 import com.leekleak.batteryarcheologist.data.SavedReport
+import com.leekleak.batteryarcheologist.tracking.ContinuousTrackingController
+import com.leekleak.batteryarcheologist.tracking.TrackingStatus
 import com.leekleak.batteryarcheologist.ui.navigation.ContentTab
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -37,6 +39,7 @@ class MainViewModel(
     private val openShizuku: () -> Unit,
     private val refreshShizuku: () -> Unit,
     private val pinnedAppsStore: PinnedAppsStore,
+    private val trackingController: ContinuousTrackingController,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -52,10 +55,22 @@ class MainViewModel(
     val effects: Flow<UiEffect> = _effects.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var liveReloadJob: Job? = null
     private var loadingName: String? = null
+    private var viewerOpen = false
 
     init {
         viewModelScope.launch { refreshSavedReports() }
+        viewModelScope.launch {
+            trackingController.status.collect { status ->
+                val previous = _state.value.tracking
+                _state.update { it.copy(tracking = status) }
+                if (previous != status) {
+                    refreshSavedReports()
+                }
+                maybeReloadOpenSession(status)
+            }
+        }
         viewModelScope.launch {
             shizukuState.collect { current ->
                 _state.update {
@@ -74,6 +89,7 @@ class MainViewModel(
                     when (pending) {
                         PrivilegedAction.CAPTURE -> runCapture()
                         PrivilegedAction.RESET -> runReset()
+                        PrivilegedAction.START_TRACKING -> trackingController.start()
                         null -> Unit
                     }
                 }
@@ -112,6 +128,7 @@ class MainViewModel(
      * loaded (or loading), so navigation recomposition does not re-parse.
      */
     fun ensureReport(name: String) {
+        viewerOpen = true
         val current = _state.value
         val alreadyLoaded = current.report?.savedName == name &&
             current.reportError == null &&
@@ -160,9 +177,11 @@ class MainViewModel(
      * instant. [ensureReport] replaces it when a different report is opened.
      */
     fun closeReport() {
+        liveReloadJob?.cancel()
         loadJob?.cancel()
         loadJob = null
         loadingName = null
+        viewerOpen = false
         _state.update {
             it.copy(
                 reportLoading = false,
@@ -193,6 +212,39 @@ class MainViewModel(
             _state.update { it.copy(pendingAction = PrivilegedAction.RESET) }
             emitEffect(UiEffect.OpenPermission)
         }
+    }
+
+    /** Starts a new continuous session, or resumes the active one. */
+    fun requestStartTracking() {
+        val tracking = _state.value.tracking
+        if (tracking is TrackingStatus.Active || tracking is TrackingStatus.Starting) return
+        if (_state.value.shizukuState is ShizukuState.Ready) {
+            trackingController.start()
+        } else {
+            _state.update { it.copy(pendingAction = PrivilegedAction.START_TRACKING) }
+            emitEffect(UiEffect.OpenPermission)
+        }
+    }
+
+    /** Resumes an interrupted session. */
+    fun requestResumeTracking() {
+        val tracking = _state.value.tracking
+        if (tracking !is TrackingStatus.Interrupted) return
+        if (_state.value.shizukuState is ShizukuState.Ready) {
+            trackingController.resume()
+        } else {
+            _state.update { it.copy(pendingAction = PrivilegedAction.START_TRACKING) }
+            emitEffect(UiEffect.OpenPermission)
+        }
+    }
+
+    fun requestStopTracking() {
+        trackingController.stop()
+    }
+
+    /** Re-reads the tracking session after returning to the app. */
+    fun refreshTracking() {
+        trackingController.refresh()
     }
 
     /** Opens the permission destination without a deferred action. */
@@ -259,6 +311,13 @@ class MainViewModel(
     }
 
     fun deleteReport(name: String) {
+        val activeSession = activeTrackingSessionName()
+        if (name == activeSession) {
+            emitEffect(
+                UiEffect.Message("Stop continuous tracking before deleting this session"),
+            )
+            return
+        }
         viewModelScope.launch {
             val deleted = repository.delete(name)
             if (!deleted) {
@@ -272,7 +331,18 @@ class MainViewModel(
     }
 
     fun shareReport(name: String) {
-        emitEffect(UiEffect.ShareReport(name))
+        viewModelScope.launch {
+            val result = repository.export(name)
+            val uri = result.getOrNull()
+            if (uri != null) {
+                emitEffect(UiEffect.ShareReport(uri))
+            } else {
+                val message = result.exceptionOrNull()?.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Could not share $name"
+                emitEffect(UiEffect.Message(message))
+            }
+        }
     }
 
     fun requestShizukuPermission() {
@@ -389,6 +459,65 @@ class MainViewModel(
     private suspend fun refreshSavedReports() {
         val reports: List<SavedReport> = repository.listReports()
         _state.update { it.copy(savedReports = reports) }
+    }
+
+    /**
+     * Reloads the open session when a sample arrives or when tracking ends.
+     *
+     * The reload is deliberately silent: the viewer keeps its current report
+     * and selected tab until the fresh parse replaces them, so an update never
+     * flashes an empty screen.
+     */
+    private fun maybeReloadOpenSession(status: TrackingStatus) {
+        if (!viewerOpen) return
+        val report = _state.value.report ?: return
+        val continuous = report.continuous ?: return
+        val name = report.savedName ?: return
+        val statusName = status.sessionNameOrNull()
+        if (statusName != null && statusName != name) return
+
+        val statusSamples = status.sampleCountOrNull()
+        val changed = statusSamples != null && statusSamples != continuous.log.sampleCount
+        val ended = status is TrackingStatus.Idle && continuous.active
+        if (!changed && !ended) return
+
+        liveReloadJob?.cancel()
+        liveReloadJob = viewModelScope.launch {
+            val result = repository.load(name)
+            val refreshed = result.getOrNull() ?: return@launch
+            _state.update {
+                if (it.report?.savedName == name) {
+                    it.copy(report = refreshed, reportError = null)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    private fun activeTrackingSessionName(): String? {
+        val tracking = _state.value.tracking
+        return when (tracking) {
+            is TrackingStatus.Active -> tracking.sessionName
+            is TrackingStatus.Starting -> tracking.sessionName
+            is TrackingStatus.Stopping -> tracking.sessionName
+            is TrackingStatus.Interrupted -> tracking.sessionName
+            else -> null
+        }
+    }
+
+    private fun TrackingStatus.sessionNameOrNull(): String? = when (this) {
+        is TrackingStatus.Active -> sessionName
+        is TrackingStatus.Starting -> sessionName
+        is TrackingStatus.Stopping -> sessionName
+        is TrackingStatus.Interrupted -> sessionName
+        else -> null
+    }
+
+    private fun TrackingStatus.sampleCountOrNull(): Int? = when (this) {
+        is TrackingStatus.Active -> sampleCount
+        is TrackingStatus.Interrupted -> sampleCount
+        else -> null
     }
 
     private fun installedOr(fallback: Boolean): Boolean =

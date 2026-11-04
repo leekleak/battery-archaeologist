@@ -72,6 +72,8 @@ seed_permission() {
   uid="$("$ADB" -s "$SERIAL" shell pm list packages -U | tr -d '\r' | grep "package:$APP_PACKAGE " | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)"
   [[ -n "$uid" ]] || { echo "Install $APP_PACKAGE first"; exit 1; }
   "$ADB" -s "$SERIAL" shell pm grant "$APP_PACKAGE" moe.shizuku.manager.permission.API_V23 >/dev/null 2>&1 || true
+  # Continuous tracking needs its ongoing notification to be visible on API 33+.
+  "$ADB" -s "$SERIAL" shell pm grant "$APP_PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
   json="{\"version\":2,\"packages\":[{\"uid\":$uid,\"flags\":2,\"packages\":[\"$APP_PACKAGE\"]}]}"
   stop_server
   printf '%s' "$json" | "$ADB" -s "$SERIAL" shell "cat > $tmp"

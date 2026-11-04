@@ -16,12 +16,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -32,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.leekleak.batteryarcheologist.R
-import com.leekleak.batteryarcheologist.ui.components.FloatingSurfaceDefaults
 import com.leekleak.batteryarcheologist.ui.theme.LocalBlurEnabled
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
@@ -58,11 +57,12 @@ private val READOUT_HEADER_HEIGHT = 58.dp
 private val READOUT_VALUES_MAX_HEIGHT = 180.dp
 
 /**
- * Sticky cursor readout for the timeline.
+ * Pinned cursor readout for the timeline.
  *
- * It stays above the navigation bar while the chart scrolls, so the selected
- * time, the data-change arrows and the values at the cursor remain visible.
- * The value list is capped and scrolls internally when many metrics are active.
+ * It sits below the scrolling chart as an ordinary card, so the selected time,
+ * the data-change arrows and the values at the cursor stay visible while the
+ * chart scrolls above it. The value list is capped and scrolls internally when
+ * many metrics are active; its header stays pinned over that scroll.
  */
 @Composable
 internal fun TimelineReadout(
@@ -70,7 +70,6 @@ internal fun TimelineReadout(
     cursorMs: Long,
     palette: TimelinePalette,
     onCursorMsChange: (Long) -> Unit,
-    onHeightChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val battery = batteryLevelAt(data.batteryPoints, cursorMs)
@@ -85,16 +84,14 @@ internal fun TimelineReadout(
     val scrollValues = rowCount > 7
     val blurEnabled = LocalBlurEnabled.current
     val hazeState = rememberHazeState()
-    val cardColor = FloatingSurfaceDefaults.containerColor()
+    val cardColor = MaterialTheme.colorScheme.surfaceContainer
 
-    Surface(
+    Card(
         modifier = modifier
             .fillMaxWidth()
-            .onSizeChanged { onHeightChanged(it.height) }
             .testTag("timeline_cursor_readout"),
         shape = MaterialTheme.shapes.medium,
-        color = cardColor,
-        border = FloatingSurfaceDefaults.border(),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
     ) {
         Box {
             Column(

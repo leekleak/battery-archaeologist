@@ -46,15 +46,29 @@ Screenshots are large; downscale them before reading:
 magick artifacts/screen.png -resize 720x -quality 80 artifacts/screen.jpg
 ```
 
-The app opens on the Navigation 3 reports home (`reports_home`). Capture and
-import stay there. A saved report opens the viewer (`content_screen`) with three
-tabs (`tab_timeline`, `tab_apps`, `tab_other`) and a back action (`btn_back`);
+The app opens on the Navigation 3 reports home (`reports_home`). Capture is a
+centered hero there, with import and system-stats reset in one row beneath it.
+A saved report opens the viewer (`content_screen`) with three tabs
+(`tab_timeline`, `tab_apps`, `tab_other`) and a back action (`btn_back`);
 Timeline is the default tab and the home has no tab bar. Report details on Other
 are always expanded.
 
 The app exposes Compose test tags as resource IDs (`btn_grant`, `btn_capture`,
 `btn_import_report`, `btn_reset_battery_stats`, `saved_report_<name>`,
-`content_screen`, `btn_back`, `raw_preview`, etc.).
+`btn_more_<name>`, `content_screen`, `btn_back`, `raw_preview`, etc.). The
+per-report actions (view raw/share/delete) live in a bottom sheet opened by
+`btn_more_<name>`.
+
+Continuous tracking adds `tracking_card`, `btn_start_tracking`,
+`btn_stop_tracking`, `btn_resume_tracking`, `btn_finish_tracking`,
+`btn_view_tracking`, `continuous_summary`, `continuous_details`,
+`btn_plot_pinned_usage`, `pinned_usage_screen`, `pinned_usage_content`,
+`pinned_usage_chart`, `pinned_usage_toggle_cumulative`, and
+`pinned_usage_toggle_interval`. `btn_plot_pinned_usage` on the Apps tab pushes a
+separate pinned-usage screen with its own back action; it is not a bottom
+sheet. The service notification is ongoing; `POST_NOTIFICATIONS` is required on
+API 33+ before tracking can start. Active sessions cannot be deleted until
+stopped.
 
 # Shizuku
 

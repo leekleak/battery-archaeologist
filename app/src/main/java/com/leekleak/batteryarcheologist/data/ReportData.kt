@@ -9,17 +9,19 @@ import com.leekleak.batteryarcheologist.proto.batterystats.BatteryStats
 import java.time.Instant
 
 /** Where the currently displayed report came from. */
-enum class ReportOrigin { CAPTURE, SAVED, IMPORT }
+enum class ReportOrigin { CAPTURE, SAVED, IMPORT, CONTINUOUS }
 
 /**
  * A checkin app paired with its computed power estimate, if one is available.
  *
  * [power] is keyed by `uid:name`, matching the [AppPowerStat] values produced
- * by `AppPowerStats.calculate`.
+ * by `AppPowerStats.calculate`. [continuous] marks stitched session totals, so
+ * the detail sheet can hide metrics that were not sampled.
  */
 data class AppUsage(
     val app: BatteryStats.App,
     val power: AppPowerStat?,
+    val continuous: Boolean = false,
 )
 
 /**
@@ -44,6 +46,7 @@ data class ReportData(
     val checkinFailure: String?,
     val power: AppPowerReport?,
     val apps: List<AppUsage>,
+    val continuous: ContinuousReport? = null,
 ) {
     val capacityEstimated: Boolean get() = power?.capacityEstimated == true
 }

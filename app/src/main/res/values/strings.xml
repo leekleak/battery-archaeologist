@@ -48,9 +48,7 @@
     <string name="system_capacity">Capacity</string>
     <string name="system_battery_realtime">Battery realtime</string>
     <string name="system_total_realtime">Total realtime</string>
-    <string name="system_stats_unavailable">System stats unavailable</string>
     <string name="system_report_details">Report details</string>
-    <string name="system_report_details_subtitle">Parser internals and file metadata</string>
     <string name="system_checkin_version">Checkin version</string>
     <string name="system_total_lines">Total lines</string>
     <string name="system_history_lines">History lines</string>
@@ -68,15 +66,15 @@
     <string name="system_history_failure">History: %1$s</string>
     <string name="system_checkin_failure">Checkin: %1$s</string>
     <string name="system_capacity_estimated">%1$s (estimated)</string>
-    <plurals name="system_apps_in_report">
-        <item quantity="one">%1$d app in this report</item>
-        <item quantity="other">%1$d apps in this report</item>
-    </plurals>
 
     <!-- Apps -->
     <string name="apps_search_hint">Search apps</string>
     <string name="apps_search_clear">Clear search</string>
     <string name="apps_pinned">Pinned</string>
+    <string name="apps_pinned_empty_title">No pinned apps</string>
+    <string name="apps_pinned_empty_body">Pin an app from its details to keep it here.</string>
+    <string name="apps_pinned_no_matches_title">No pinned apps match “%1$s”</string>
+    <string name="apps_pinned_no_matches_body">Clear the search to see all pinned apps.</string>
     <string name="apps_pin">Pin app</string>
     <string name="apps_unpin">Unpin app</string>
     <string name="apps_no_matches_title">No matching apps</string>
@@ -111,40 +109,29 @@
     <string name="reports_home_title">Reports</string>
     <string name="action_new_report">New report</string>
     <string name="action_importing">Importing…</string>
-    <string name="action_setup_shizuku">Set up Shizuku</string>
-    <string name="action_reset_battery_stats">Reset system battery stats</string>
+    <string name="action_setup">Set up</string>
     <string name="action_resetting">Resetting…</string>
     <string name="action_reset_stats">Reset stats</string>
     <string name="action_retry">Retry</string>
-    <string name="reports_shizuku_title">Shizuku</string>
+    <string name="action_report_actions">Report actions</string>
     <string name="reports_shizuku_checking">Checking Shizuku…</string>
-    <string name="reports_shizuku_not_running">Shizuku is not running. Start it to capture reports.</string>
-    <string name="reports_shizuku_not_installed">Shizuku is not installed. Install it to capture reports.</string>
-    <string name="reports_shizuku_permission">Shizuku permission is required to capture reports.</string>
-    <string name="reports_system_stats_title">System battery stats</string>
-    <string name="reports_system_stats_body">Clear this device\'s current battery counters and history before a new test. Reports saved in Battery Archeologist are kept.</string>
+    <string name="reports_shizuku_not_running">Shizuku is not running</string>
+    <string name="reports_shizuku_not_installed">Shizuku is not installed</string>
+    <string name="reports_shizuku_permission">Shizuku permission is required</string>
     <string name="reports_reset_dialog_title">Reset system battery stats?</string>
     <string name="reports_reset_dialog_body">This clears this device\'s current battery stats and history. It cannot be undone and affects other apps and system battery screens. Reports saved in Battery Archeologist are not deleted.</string>
-    <string name="reports_latest_capture_title">Latest capture</string>
-    <string name="reports_latest_capture_body">This capture could not be saved to disk. You can still inspect its raw text.</string>
+    <string name="reports_latest_capture_inline">Latest capture isn\'t saved to disk.</string>
     <string name="reports_load_failed_title">Could not open report</string>
-    <string name="reports_import_support">Open a bugreport or checkin file saved on this device.</string>
     <string name="reports_saved_title">Saved reports</string>
-    <string name="reports_nothing_saved">Nothing saved on this device yet.</string>
-    <string name="reports_summary">%1$s · %2$s on this device</string>
     <string name="reports_saved_subtitle">%1$s · %2$s · %3$s</string>
     <string name="reports_no_saved_title">No saved reports</string>
-    <string name="reports_no_saved_body">Captured and imported reports stay on this device so you can reopen or share them later. Import a bugreport or checkin file to get started.</string>
+    <string name="reports_no_saved_body">Reports you capture or import stay on this device.</string>
     <string name="reports_delete_title">Delete report?</string>
     <string name="reports_delete_body">%1$s will be removed from this device.</string>
     <string name="reports_raw_title">Raw capture</string>
     <string name="reports_raw_empty">(empty capture)</string>
     <string name="reports_raw_not_saved">not saved on this device</string>
     <string name="reports_raw_subtitle">%1$s · %2$s · %3$s</string>
-    <plurals name="reports_saved_report_count">
-        <item quantity="one">%1$d report</item>
-        <item quantity="other">%1$d reports</item>
-    </plurals>
 
     <!-- Timeline -->
     <string name="timeline_no_entries">No timeline entries</string>

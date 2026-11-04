@@ -2,19 +2,27 @@ package com.leekleak.batteryarcheologist.ui.state
 
 import android.net.Uri
 import android.os.Parcel
+import com.leekleak.batteryarcheologist.core.continuous.ContinuousAppKey
+import com.leekleak.batteryarcheologist.core.continuous.ContinuousCounters
+import com.leekleak.batteryarcheologist.core.continuous.ContinuousLog
+import com.leekleak.batteryarcheologist.core.continuous.ContinuousRecord
 import com.leekleak.batteryarcheologist.core.model.CheckinSnapshot
 import com.leekleak.batteryarcheologist.core.model.ShizukuState
+import com.leekleak.batteryarcheologist.data.ContinuousReport
 import com.leekleak.batteryarcheologist.data.PinnedAppsStore
 import com.leekleak.batteryarcheologist.data.ReportData
 import com.leekleak.batteryarcheologist.data.ReportOrigin
 import com.leekleak.batteryarcheologist.data.ReportRepository
 import com.leekleak.batteryarcheologist.data.SavedReport
+import com.leekleak.batteryarcheologist.tracking.ContinuousTrackingController
+import com.leekleak.batteryarcheologist.tracking.TrackingStatus
 import com.leekleak.batteryarcheologist.ui.navigation.ContentTab
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -327,6 +335,176 @@ class MainViewModelTest {
     }
 
     @Test
+    fun requestStartTrackingWhenShizukuNotReadyDefersUntilReady() = runTest(dispatcher) {
+        val repository = loadedRepository()
+        val tracking = FakeTrackingController()
+        val started = start(
+            repository,
+            initialShizuku = ShizukuState.NotRunning,
+            trackingController = tracking,
+        )
+
+        started.viewModel.requestStartTracking()
+        advanceUntilIdle()
+        assertEquals(PrivilegedAction.START_TRACKING, started.viewModel.state.value.pendingAction)
+        assertEquals(0, tracking.startCalls)
+
+        started.shizuku.value = ShizukuState.Ready(2000)
+        advanceUntilIdle()
+
+        assertEquals(1, tracking.startCalls)
+        assertNull(started.viewModel.state.value.pendingAction)
+    }
+
+    @Test
+    fun requestStartTrackingWhenReadyStartsImmediately() = runTest(dispatcher) {
+        val tracking = FakeTrackingController()
+        val (viewModel, _) = start(loadedRepository(), trackingController = tracking)
+
+        viewModel.requestStartTracking()
+        advanceUntilIdle()
+
+        assertEquals(1, tracking.startCalls)
+        assertEquals(0, tracking.resumeCalls)
+    }
+
+    @Test
+    fun requestStopTrackingDelegatesToController() = runTest(dispatcher) {
+        val tracking = FakeTrackingController(
+            TrackingStatus.Active(
+                sessionName = "session-continuous",
+                startedAt = Instant.EPOCH,
+                sampleCount = 4,
+                resetCount = 1,
+                lastSampleAt = Instant.EPOCH,
+                batteryLevel = 80,
+                lastError = null,
+            ),
+        )
+        val (viewModel, _) = start(loadedRepository(), trackingController = tracking)
+
+        viewModel.requestStopTracking()
+        advanceUntilIdle()
+
+        assertEquals(1, tracking.stopCalls)
+    }
+
+    @Test
+    fun trackingStatusIsExposedInUiState() = runTest(dispatcher) {
+        val tracking = FakeTrackingController()
+        val (viewModel, _) = start(loadedRepository(), trackingController = tracking)
+        val active = TrackingStatus.Active(
+            sessionName = "session-continuous",
+            startedAt = Instant.EPOCH,
+            sampleCount = 7,
+            resetCount = 2,
+            lastSampleAt = Instant.EPOCH,
+            batteryLevel = 72,
+            lastError = null,
+        )
+
+        tracking.setStatus(active)
+        advanceUntilIdle()
+
+        assertEquals(active, viewModel.state.value.tracking)
+    }
+
+    @Test
+    fun deletingActiveTrackingSessionIsRefused() = runTest(dispatcher) {
+        val tracking = FakeTrackingController(
+            TrackingStatus.Active(
+                sessionName = "session-continuous",
+                startedAt = Instant.EPOCH,
+                sampleCount = 4,
+                resetCount = 0,
+                lastSampleAt = Instant.EPOCH,
+                batteryLevel = 80,
+                lastError = null,
+            ),
+        )
+        val repository = loadedRepository()
+        val (viewModel, _) = start(repository, trackingController = tracking)
+
+        viewModel.deleteReport("session-continuous")
+        advanceUntilIdle()
+
+        assertTrue(repository.deletedNames.isEmpty())
+        assertEquals(
+            listOf("Stop continuous tracking before deleting this session"),
+            collectEffects(viewModel).messages(),
+        )
+    }
+
+    @Test
+    fun trackingSampleReloadsOpenSessionAndPreservesTab() = runTest(dispatcher) {
+        val key = ContinuousAppKey(1000, "com.example.app")
+        val log = ContinuousLog(
+            startedAtMs = 0L,
+            endedAtMs = null,
+            intervalMs = 60_000L,
+            records = listOf(
+                ContinuousRecord(
+                    timestampMs = 0L,
+                    batteryLevel = 80,
+                    charging = false,
+                    appCounters = mapOf(key to ContinuousCounters(powerMah = 100f)),
+                ),
+            ),
+        )
+        val sessionReport = report(raw = "session", savedName = "session").copy(
+            continuous = ContinuousReport(
+                sessionName = "session",
+                startedAt = Instant.EPOCH,
+                endedAt = null,
+                active = true,
+                storageBytes = 100L,
+                lastError = null,
+                log = log,
+            ),
+        )
+        val repository = FakeReportRepository(
+            savedReports = listOf(savedReport("session", epochMillis = 1)),
+        ).apply { reports["session"] = sessionReport }
+        val tracking = FakeTrackingController()
+        val (viewModel, _) = start(repository, trackingController = tracking)
+
+        viewModel.ensureReport("session")
+        advanceUntilIdle()
+        viewModel.selectTab(ContentTab.APPS)
+
+        tracking.setStatus(
+            TrackingStatus.Active(
+                sessionName = "session",
+                startedAt = Instant.EPOCH,
+                sampleCount = 2,
+                resetCount = 0,
+                lastSampleAt = Instant.EPOCH,
+                batteryLevel = 80,
+                lastError = null,
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals(2, repository.loadCalls)
+        assertEquals(ContentTab.APPS, viewModel.state.value.selectedTab)
+        assertEquals("session", viewModel.state.value.report?.savedName)
+    }
+
+    @Test
+    fun shareReportExportsThroughTheRepository() = runTest(dispatcher) {
+        val repository = loadedRepository()
+        val uri = fakeUri()
+        repository.exportResult = Result.success(uri)
+        val (viewModel, _) = start(repository)
+
+        viewModel.shareReport("old.txt")
+        advanceUntilIdle()
+
+        val effect = collectEffects(viewModel).filterIsInstance<UiEffect.ShareReport>().single()
+        assertSame(uri, effect.uri)
+    }
+
+    @Test
     fun importReportStaysOnHomeAndRefreshesSavedReports() = runTest(dispatcher) {
         val repository = loadedRepository()
         val (viewModel, _) = start(repository)
@@ -496,6 +674,7 @@ class MainViewModelTest {
         repository: ReportRepository,
         initialShizuku: ShizukuState = ShizukuState.Ready(2000),
         pinnedAppsStore: PinnedAppsStore = FakePinnedAppsStore(),
+        trackingController: FakeTrackingController = FakeTrackingController(),
     ): Started {
         val shizuku = MutableStateFlow(initialShizuku)
         val viewModel = MainViewModel(
@@ -506,9 +685,10 @@ class MainViewModelTest {
             openShizuku = {},
             refreshShizuku = {},
             pinnedAppsStore = pinnedAppsStore,
+            trackingController = trackingController,
         )
         advanceUntilIdle()
-        return Started(viewModel, shizuku)
+        return Started(viewModel, shizuku, trackingController)
     }
 
     /**
@@ -531,7 +711,39 @@ class MainViewModelTest {
     private data class Started(
         val viewModel: MainViewModel,
         val shizuku: MutableStateFlow<ShizukuState>,
+        val tracking: FakeTrackingController,
     )
+
+    private class FakeTrackingController(
+        initial: TrackingStatus = TrackingStatus.Idle,
+    ) : ContinuousTrackingController {
+        val statusFlow = MutableStateFlow(initial)
+        override val status: StateFlow<TrackingStatus> = statusFlow
+        var refreshCalls = 0
+        var startCalls = 0
+        var stopCalls = 0
+        var resumeCalls = 0
+
+        override fun refresh() {
+            refreshCalls++
+        }
+
+        override fun start() {
+            startCalls++
+        }
+
+        override fun stop() {
+            stopCalls++
+        }
+
+        override fun resume() {
+            resumeCalls++
+        }
+
+        fun setStatus(status: TrackingStatus) {
+            statusFlow.value = status
+        }
+    }
 
     private class FakePinnedAppsStore(
         initial: Set<String> = emptySet(),
@@ -613,6 +825,8 @@ class MainViewModelTest {
         var importResult: Result<ReportData> =
             Result.failure(IllegalStateException("import not configured"))
         var resetResult: Result<Unit> = Result.success(Unit)
+        var exportResult: Result<Uri> =
+            Result.failure(IllegalStateException("export not configured"))
         var deleteSucceeds = true
 
         override suspend fun capture(): Result<ReportData> {
@@ -650,6 +864,8 @@ class MainViewModelTest {
             return rawByName[name]?.let { Result.success(it) }
                 ?: Result.failure(IllegalStateException("Could not read saved report $name"))
         }
+
+        override suspend fun export(name: String): Result<Uri> = exportResult
 
         override fun file(name: String): File? = null
     }

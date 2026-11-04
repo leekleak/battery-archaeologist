@@ -7,8 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Container and outline shared by floating surfaces, so the bottom toolbar and
- * overlays such as the timeline readout read as one layer above the content.
+ * Container and outline shared by floating surfaces, so the bottom toolbar
+ * reads as one layer above the scrolling content.
  */
 object FloatingSurfaceDefaults {
     @Composable

@@ -92,8 +92,18 @@ if echo "$layout" | grep -q '"resource-id":"tab_timeline"'; then
   fail "reports home should not show the viewer tab bar"
 fi
 
-mapfile -t saved_reports < <(saved_report_names "$layout")
-[[ ${#saved_reports[@]} -gt 0 ]] || fail "no saved report found on reports home"
+# The viewer smoke covers the ordinary snapshot path; continuous sessions have
+# their own synthetic timeline and are exercised by tracking-smoke.sh. Older
+# continuous sessions may push the snapshot below the fold, so scroll until one
+# is visible before selecting it.
+for _ in $(seq 1 8); do
+  mapfile -t saved_reports < <(saved_report_names "$layout" | grep -v -- '-continuous$' || true)
+  [[ ${#saved_reports[@]} -gt 0 ]] && break
+  "$ADB" -s "$SERIAL" shell input swipe 540 2000 540 900 300 >/dev/null 2>&1 || true
+  sleep 1
+  layout="$("$ANDROID_CLI" layout --device="$SERIAL" --flat --full 2>/dev/null || true)"
+done
+[[ ${#saved_reports[@]} -gt 0 ]] || fail "no snapshot report found on reports home"
 
 open_report() {
   local name="$1"
@@ -180,6 +190,10 @@ wait_for_pattern '"resource-id":"pinned_apps_header"' 10 >/dev/null \
   || fail "pinned apps section missing"
 wait_for_pattern '"resource-id":"pinned_separator"' 10 >/dev/null \
   || fail "pinned apps separator missing"
+if "$ANDROID_CLI" layout --device="$SERIAL" --flat --full 2>/dev/null \
+  | grep -q '"resource-id":"pinned_apps_empty"'; then
+  fail "pinned placeholder is still shown next to a pinned app"
+fi
 "$ANDROID_CLI" input --device="$SERIAL" tap 'id=app_row_0' >/dev/null 2>&1 \
   || fail "could not reopen the pinned app"
 wait_for_app_windows 2 10 || fail "pinned app detail sheet did not open"
@@ -189,9 +203,12 @@ wait_for_pattern 'Unpin app' 10 >/dev/null || fail "app detail unpin action miss
 "$ADB" -s "$SERIAL" shell input keyevent 4 >/dev/null 2>&1 || true
 wait_for_app_windows 1 10 || fail "pinned app detail sheet did not close"
 sleep 1
-if "$ANDROID_CLI" layout --device="$SERIAL" --flat --full 2>/dev/null \
-  | grep -q '"resource-id":"pinned_apps_header"'; then
-  fail "pinned apps section did not disappear after unpinning"
+layout="$("$ANDROID_CLI" layout --device="$SERIAL" --flat --full 2>/dev/null || true)"
+if ! echo "$layout" | grep -q '"resource-id":"pinned_apps_header"'; then
+  fail "pinned apps section disappeared after unpinning"
+fi
+if ! echo "$layout" | grep -q '"resource-id":"pinned_apps_empty"'; then
+  fail "pinned apps placeholder missing after unpinning"
 fi
 
 # Back to the reports home. The viewer tab bar must not follow us there.
@@ -209,10 +226,14 @@ if echo "$layout" | grep -q '"resource-id":"tab_timeline"'; then
   fail "viewer tab bar should not be visible on reports home"
 fi
 
-# Raw report: the home exposes the raw sheet for every saved report.
+# Report actions: the overflow sheet exposes raw/share/delete for each report.
 report_name="$(first_saved_report_name "$layout")"
 [[ -n "$report_name" ]] || fail "no saved report found after returning home"
+"$ANDROID_CLI" input --device="$SERIAL" tap "id=btn_more_$report_name" >/dev/null 2>&1 \
+  || fail "could not open report actions for $report_name"
+wait_for_app_windows 2 10 || fail "report actions sheet did not open"
 "$ANDROID_CLI" input --device="$SERIAL" tap "id=btn_view_raw_$report_name" >/dev/null 2>&1 \
+  || "$ANDROID_CLI" input --device="$SERIAL" tap 'txt=View raw' >/dev/null 2>&1 \
   || fail "could not open raw report $report_name"
 wait_for_app_windows 2 10 || fail "raw report sheet did not open"
 "$ANDROID_CLI" input --device="$SERIAL" tap "txt=Raw capture" >/dev/null 2>&1 \

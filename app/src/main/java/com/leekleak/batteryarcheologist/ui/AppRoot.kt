@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.leekleak.batteryarcheologist.BatteryArcheologistApp
 import com.leekleak.batteryarcheologist.data.AndroidReportRepository
 import com.leekleak.batteryarcheologist.data.SharedPreferencesPinnedAppsStore
 import com.leekleak.batteryarcheologist.ui.navigation.MainScreen
@@ -41,6 +42,7 @@ fun BatteryArcheologistRoot(gateway: ShizukuGateway) {
     val pinnedAppsStore = remember(appContext) {
         SharedPreferencesPinnedAppsStore(appContext)
     }
+    val app = appContext as BatteryArcheologistApp
     val viewModel: MainViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -52,6 +54,7 @@ fun BatteryArcheologistRoot(gateway: ShizukuGateway) {
                     openShizuku = { gateway.openShizuku() },
                     refreshShizuku = { gateway.refresh() },
                     pinnedAppsStore = pinnedAppsStore,
+                    trackingController = app.trackingManager,
                 )
             }
         },

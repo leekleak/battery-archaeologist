@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
@@ -40,12 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -85,6 +88,7 @@ fun AppsScreen(
     pinnedApps: Set<String>,
     onTogglePin: (String) -> Unit,
     appLabelResolver: AppLabelResolver,
+    onOpenPinnedUsage: () -> Unit,
 ) {
     var selectedPackage by remember(report.savedName) { mutableStateOf<String?>(null) }
     var query by rememberSaveable(report.savedName ?: report.raw.hashCode()) {
@@ -148,6 +152,17 @@ fun AppsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Continuous sessions can chart the pinned apps over the whole
+            // session; a full battery-stats report has only one sample.
+            if (report.continuous != null) {
+                item(key = "pinned_usage_plot") {
+                    PinnedUsageCard(
+                        pinnedCount = pinnedApps.size,
+                        onClick = onOpenPinnedUsage,
+                    )
+                }
+            }
+
             when {
                 report.apps.isEmpty() -> item(key = "apps_empty") {
                     NoAppDataCard(failure = report.checkinFailure)
@@ -158,10 +173,17 @@ fun AppsScreen(
                 }
 
                 else -> {
-                    if (sections.pinned.isNotEmpty()) {
-                        item(key = "pinned_header") {
-                            PinnedSectionHeader()
+                    // The pinned group is a permanent fixture of this tab so the
+                    // feature stays discoverable; it never disappears when the
+                    // last app is unpinned or a search hides every pin.
+                    item(key = "pinned_header") {
+                        PinnedSectionHeader()
+                    }
+                    if (sections.pinned.isEmpty()) {
+                        item(key = "pinned_empty") {
+                            PinnedEmptyCard(query = query)
                         }
+                    } else {
                         itemsIndexed(
                             items = sections.pinned,
                             key = { _, entry ->
@@ -174,15 +196,15 @@ fun AppsScreen(
                                 onClick = { selectedPackage = entry.usage.app.name },
                             )
                         }
-                        if (sections.apps.isNotEmpty()) {
-                            item(key = "pinned_separator") {
-                                HorizontalDivider(
-                                    modifier = Modifier
-                                        .padding(vertical = 4.dp)
-                                        .testTag("pinned_separator"),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
+                    }
+                    if (sections.apps.isNotEmpty()) {
+                        item(key = "pinned_separator") {
+                            HorizontalDivider(
+                                modifier = Modifier
+                                    .padding(vertical = 4.dp)
+                                    .testTag("pinned_separator"),
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
                         }
                     }
 
@@ -262,6 +284,80 @@ fun AppsScreen(
     }
 }
 
+/**
+ * Entry point to the pinned-usage chart. Continuous reports only, because a
+ * single battery-stats capture has no time series to plot.
+ */
+@Composable
+private fun PinnedUsageCard(
+    pinnedCount: Int,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("btn_plot_pinned_usage"),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chart),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.pinned_usage_plot_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = if (pinnedCount == 0) {
+                        stringResource(R.string.pinned_usage_plot_subtitle_empty)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.pinned_usage_plot_subtitle_count,
+                            pinnedCount,
+                            pinnedCount,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.arrow_forward),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+            )
+        }
+    }
+}
+
 @Composable
 private fun AppsSearchHeader(
     query: String,
@@ -269,12 +365,9 @@ private fun AppsSearchHeader(
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
-    val blurEnabled = LocalBlurEnabled.current
-    val fieldColor = if (blurEnabled) {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    // Keep the field opaque so the blurred list behind the header never shows
+    // through the search bar.
+    val fieldColor = MaterialTheme.colorScheme.surfaceContainer
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -345,6 +438,71 @@ private fun PinnedSectionHeader() {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+/**
+ * Stand-in row for the pinned group when it has nothing to show. Deliberately
+ * compact: the group is always present, so the placeholder must not push the
+ * ranked list far below the fold.
+ */
+@Composable
+private fun PinnedEmptyCard(query: String) {
+    val searching = query.isNotBlank()
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pinned_apps_empty"),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.keep),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = if (searching) {
+                        stringResource(R.string.apps_pinned_no_matches_title, query.trim())
+                    } else {
+                        stringResource(R.string.apps_pinned_empty_title)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = if (searching) {
+                        stringResource(R.string.apps_pinned_no_matches_body)
+                    } else {
+                        stringResource(R.string.apps_pinned_empty_body)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

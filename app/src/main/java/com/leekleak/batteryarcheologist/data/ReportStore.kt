@@ -8,6 +8,28 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Properties
 
+/** Whether a saved report is a one-shot capture or a continuous session. */
+enum class SavedReportKind { SNAPSHOT, CONTINUOUS }
+
+/**
+ * Quick-to-render tracking metadata for a continuous session.
+ *
+ * The authoritative sample/reset counts live in the session log; these values
+ * come from `session.properties` so the reports list does not need to decode a
+ * whole day of samples for every row.
+ */
+data class TrackingSummary(
+    val startedAt: Instant,
+    val endedAt: Instant?,
+    val active: Boolean,
+    val sampleCount: Int,
+    val resetCount: Int,
+    val lastSampleAt: Instant?,
+    val batteryLevel: Int?,
+    val intervalMs: Long,
+    val lastError: String?,
+)
+
 /**
  * A saved raw report and the metadata stored beside it.
  *
@@ -20,6 +42,8 @@ data class SavedReport(
     val source: String?,
     val originalName: String?,
     val sizeBytes: Long,
+    val kind: SavedReportKind = SavedReportKind.SNAPSHOT,
+    val tracking: TrackingSummary? = null,
 )
 
 /**

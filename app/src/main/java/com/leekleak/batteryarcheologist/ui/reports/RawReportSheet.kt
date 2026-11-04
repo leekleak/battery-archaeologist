@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -77,6 +78,14 @@ internal fun RawReportSheet(
             )
         },
     ) {
+        if (source == "continuous") {
+            Text(
+                text = stringResource(R.string.tracking_raw_snapshot_note),
+                modifier = Modifier.testTag("raw_continuous_note"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

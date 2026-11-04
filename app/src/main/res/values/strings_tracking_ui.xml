@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reports home: continuous tracking card -->
+    <string name="tracking_card_title">Continuous tracking</string>
+    <string name="tracking_card_idle_body">Samples battery stats every minute and stitches them across resets.</string>
+    <string name="tracking_interrupted_title">Tracking was interrupted</string>
+    <string name="tracking_interrupted_body">The session is saved on this device. Resume sampling or finish the session.</string>
+    <string name="tracking_action_start">Start</string>
+    <string name="tracking_action_stop">Stop</string>
+    <string name="tracking_action_resume">Resume</string>
+    <string name="tracking_action_finish">Finish</string>
+    <string name="tracking_action_retry">Retry</string>
+    <string name="tracking_action_view_live_report">View live report</string>
+    <string name="tracking_action_view_report">View report</string>
+
+    <!-- Tracking status labels -->
+    <string name="tracking_status_live">Live</string>
+    <string name="tracking_status_starting">Starting…</string>
+    <string name="tracking_status_stopping">Stopping…</string>
+    <string name="tracking_status_interrupted">Interrupted</string>
+    <string name="tracking_status_finished">Finished</string>
+
+    <!-- Tracking detail labels -->
+    <string name="tracking_label_elapsed">Elapsed</string>
+    <string name="tracking_label_samples">Samples</string>
+    <string name="tracking_label_resets">Resets</string>
+    <string name="tracking_label_battery">Battery</string>
+    <string name="tracking_label_last_sample">Last sample</string>
+    <string name="tracking_label_started">Started</string>
+    <string name="tracking_label_ended">Ended</string>
+    <string name="tracking_label_duration">Duration</string>
+    <string name="tracking_label_expected">Expected samples</string>
+    <string name="tracking_label_gaps">Gaps</string>
+    <string name="tracking_label_storage">Storage</string>
+    <string name="tracking_label_interval">Interval</string>
+    <string name="tracking_label_session">Session</string>
+    <string name="tracking_last_error_value">Last error: %1$s</string>
+    <string name="tracking_session_open">Still open</string>
+
+    <!-- Tracking value formats -->
+    <string name="tracking_duration_hours_minutes">%1$dh %2$02dm</string>
+    <string name="tracking_duration_minutes">%1$dm</string>
+    <string name="tracking_duration_seconds">%1$ds</string>
+    <string name="tracking_battery_percent">%1$d%%</string>
+    <string name="tracking_battery_range">%1$d%% → %2$d%%</string>
+    <string name="tracking_samples_of">%1$d of %2$d</string>
+    <string name="tracking_interval_minutes">%1$d min</string>
+    <string name="tracking_interval_seconds">%1$d s</string>
+
+    <!-- Saved report rows -->
+    <string name="tracking_row_live">Live · %1$s · %2$s · %3$s</string>
+    <string name="tracking_row_finished">Continuous · %1$s · %2$s · %3$s</string>
+    <string name="tracking_row_interrupted">Interrupted · last sample %1$s</string>
+
+    <!-- Viewer summary card -->
+    <string name="tracking_summary_title">Continuous tracking</string>
+
+    <!-- Other tab -->
+    <string name="tracking_other_title">Continuous session</string>
+    <string name="tracking_other_snapshot_note">Report details below describe the latest system snapshot only, not the stitched session.</string>
+
+    <!-- Raw report sheet -->
+    <string name="tracking_raw_snapshot_note">This is the latest system snapshot from the session, not the full stitched continuous log.</string>
+
+    <!-- Sheet actions and permission -->
+    <string name="tracking_session_actions_locked">Stop tracking before sharing or deleting this session.</string>
+    <string name="tracking_permission_denied">Continuous tracking needs notification permission. Allow notifications and try again.</string>
+
+    <plurals name="tracking_sample_count">
+        <item quantity="one">%1$d sample</item>
+        <item quantity="other">%1$d samples</item>
+    </plurals>
+    <plurals name="tracking_reset_count">
+        <item quantity="one">%1$d reset</item>
+        <item quantity="other">%1$d resets</item>
+    </plurals>
+</resources>

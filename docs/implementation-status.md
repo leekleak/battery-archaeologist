@@ -33,6 +33,15 @@
 - Other keeps the battery capacity/realtime card next to always-expanded report
   details (parser internals and file metadata).
 - Saved reports can be shared as attachments through the system share sheet.
+- Continuous tracking: a `specialUse` foreground service samples
+  `dumpsys batterystats --checkin` every minute, stitches per-app counters
+  across automatic stats resets, stores delta-only session logs, and exposes the
+  active session as a live saved report. Reset detection relies on the system
+  start clock and stable CPU-counter drops; heuristic power decreases are
+  applied as signed corrections instead of being counted as resets. The viewer
+  reuses Timeline (synthetic battery/charging/reset rows), Apps (stitched
+  totals) and Other (session details). Pinned apps can be plotted as cumulative
+  or per-minute mAh with reset markers. See `docs/continuous-tracking.md`.
 - Full debug and release builds pass, including R8 and Wire code generation.
 - Agentic scripts: `ready`, `smoke`, `layout`, `tap`, `text`, `scroll`, `shot`,
   `logs`.

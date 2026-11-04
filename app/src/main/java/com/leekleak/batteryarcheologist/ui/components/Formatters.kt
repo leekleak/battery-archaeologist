@@ -49,6 +49,7 @@ fun formatBytes(bytes: Long): String = formatByteValue(bytes.toDouble())
 fun reportSourceLabel(source: String?): String = when (source) {
     "quick-checkin" -> stringResource(R.string.report_origin_captured)
     "imported" -> stringResource(R.string.report_origin_imported)
+    "continuous" -> stringResource(R.string.report_origin_continuous)
     null -> stringResource(R.string.report_origin_saved)
     else -> source
 }

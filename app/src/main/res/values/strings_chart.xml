@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pinned app usage chart -->
+    <string name="pinned_usage_plot_title">Plot pinned apps</string>
+    <string name="pinned_usage_plot_subtitle_empty">Pin apps to compare their battery usage over time</string>
+    <plurals name="pinned_usage_plot_subtitle_count">
+        <item quantity="one">Compare %1$d pinned app over time</item>
+        <item quantity="other">Compare %1$d pinned apps over time</item>
+    </plurals>
+    <string name="pinned_usage_title">Pinned app usage</string>
+    <plurals name="pinned_usage_subtitle">
+        <item quantity="one">%1$s · %2$d sample</item>
+        <item quantity="other">%1$s · %2$d samples</item>
+    </plurals>
+    <string name="pinned_usage_duration_hours">%1$dh %2$dm</string>
+    <string name="pinned_usage_duration_minutes">%1$dm</string>
+    <string name="pinned_usage_duration_seconds">%1$ds</string>
+    <string name="pinned_usage_empty_title">No pinned apps</string>
+    <string name="pinned_usage_empty_body">Pin apps from the list to compare their battery usage over time.</string>
+    <string name="pinned_usage_no_data_title">No usage recorded for pinned apps</string>
+    <string name="pinned_usage_no_data_body">The pinned apps did not report power counters during this session.</string>
+    <string name="pinned_usage_toggle_cumulative">Cumulative</string>
+    <string name="pinned_usage_toggle_interval">Per minute</string>
+    <string name="pinned_usage_chart_title">Power over time</string>
+    <string name="pinned_usage_chart_subtitle_cumulative">Cumulative energy per pinned app</string>
+    <string name="pinned_usage_chart_subtitle_interval">Energy added per minute</string>
+    <string name="pinned_usage_axis_cumulative">%1$s mAh</string>
+    <string name="pinned_usage_axis_interval">%1$s mAh/min</string>
+    <string name="pinned_usage_reset_note">Dashed lines mark counter resets.</string>
+    <string name="pinned_usage_legend_title">Pinned apps</string>
+    <string name="pinned_usage_cursor_hint">Tap or drag the chart to inspect a time.</string>
+    <string name="pinned_usage_cursor_time">At %1$s</string>
+    <string name="pinned_usage_rate_value">%1$s/min</string>
+    <string name="pinned_usage_chart_description">Power chart for pinned apps</string>
+
+    <!-- Continuous app detail -->
+    <string name="apps_section_continuous">Continuous session</string>
+    <string name="apps_continuous_note">Continuous session totals; network, camera and audio are not sampled.</string>
+</resources>

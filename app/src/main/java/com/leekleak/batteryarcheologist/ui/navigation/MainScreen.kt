@@ -1,7 +1,10 @@
 package com.leekleak.batteryarcheologist.ui.navigation
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
@@ -19,19 +22,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.leekleak.batteryarcheologist.R
-import com.leekleak.batteryarcheologist.data.ReportStore
 import com.leekleak.batteryarcheologist.ui.apps.AppLabelResolver
+import com.leekleak.batteryarcheologist.ui.apps.PinnedUsageScreen
 import com.leekleak.batteryarcheologist.ui.components.NAVBAR_PADDING
 import com.leekleak.batteryarcheologist.ui.permission.PermissionScreen
 import com.leekleak.batteryarcheologist.ui.reports.ReportViewerScreen
@@ -39,6 +50,7 @@ import com.leekleak.batteryarcheologist.ui.reports.ReportsHomeScreen
 import com.leekleak.batteryarcheologist.ui.state.AppUiState
 import com.leekleak.batteryarcheologist.ui.state.MainViewModel
 import com.leekleak.batteryarcheologist.ui.state.UiEffect
+import kotlinx.coroutines.launch
 
 private val REPORT_MIME_TYPES = arrayOf(
     "text/plain",
@@ -78,14 +90,74 @@ fun MainScreen(
         uri?.let(viewModel::importReport)
     }
 
+    // A foreground tracking service cannot start without its notification, so
+    // the permission is requested first and the action is only replayed when it
+    // is granted.
+    val scope = rememberCoroutineScope()
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val action = pendingNotificationAction
+        pendingNotificationAction = null
+        if (granted) {
+            action?.invoke()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.tracking_permission_denied),
+                )
+            }
+        }
+    }
+    val needsNotificationPermission = {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+    }
+    val startTracking: () -> Unit = {
+        if (needsNotificationPermission()) {
+            pendingNotificationAction = viewModel::requestStartTracking
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.requestStartTracking()
+        }
+    }
+    val resumeTracking: () -> Unit = {
+        if (needsNotificationPermission()) {
+            pendingNotificationAction = viewModel::requestResumeTracking
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.requestResumeTracking()
+        }
+    }
+
+    // A session can be force-stopped or killed while sampling; re-read the
+    // on-disk session whenever the app comes back to the foreground.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshTracking()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is UiEffect.Message -> snackbarHostState.showSnackbar(effect.text)
                 is UiEffect.ShareReport -> {
-                    if (!shareReport(context, effect.name)) {
+                    if (!shareReport(context, effect.uri)) {
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.error_share_failed, effect.name),
+                            context.getString(
+                                R.string.error_share_failed,
+                                effect.uri.lastPathSegment ?: "report",
+                            ),
                         )
                     }
                 }
@@ -124,6 +196,10 @@ fun MainScreen(
                         onDelete = viewModel::deleteReport,
                         onReset = viewModel::requestReset,
                         onDismissRaw = viewModel::dismissRawSheet,
+                        onStartTracking = startTracking,
+                        onStopTracking = viewModel::requestStopTracking,
+                        onResumeTracking = resumeTracking,
+                        onOpenTrackingReport = { navigator.goTo(ReportViewerKey(it)) },
                     )
                 }
 
@@ -135,12 +211,33 @@ fun MainScreen(
                         state = currentState.value,
                         onSelectTab = viewModel::selectTab,
                         onTogglePin = viewModel::togglePinnedApp,
+                        onOpenPinnedUsage = {
+                            navigator.goTo(PinnedUsageKey(key.reportName))
+                        },
                         appLabelResolver = appLabelResolver,
                         onBack = {
                             viewModel.closeReport()
                             navigator.goBack()
                         },
                         onRetry = { viewModel.ensureReport(key.reportName) },
+                    )
+                }
+
+                entry<PinnedUsageKey> { key ->
+                    LaunchedEffect(key.reportName) {
+                        viewModel.ensureReport(key.reportName)
+                    }
+                    val reportState = currentState.value
+                    PinnedUsageScreen(
+                        log = reportState.report
+                            ?.takeIf { it.savedName == key.reportName }
+                            ?.continuous
+                            ?.log,
+                        pinnedApps = reportState.pinnedApps,
+                        appLabelResolver = appLabelResolver,
+                        loading = reportState.reportLoading,
+                        error = reportState.reportError,
+                        onBack = { navigator.goBack() },
                     )
                 }
 
@@ -197,11 +294,9 @@ fun MainScreen(
     }
 }
 
-/** Launches the system share chooser for a raw report file. */
-private fun shareReport(context: Context, name: String): Boolean {
-    val file = ReportStore(context).file(name) ?: return false
+/** Launches the system share chooser for an exported report. */
+private fun shareReport(context: Context, uri: android.net.Uri): Boolean {
     return runCatching {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)

@@ -10,8 +10,8 @@ data class AppListEntry(
 )
 
 /**
- * Pinned apps stay in their own section so their order is stable between
- * recordings; everything else keeps the power ranking from the repository.
+ * Pinned apps stay in their own section so they are easy to find; both
+ * sections keep the power ranking produced by `appUsageRanking`.
  */
 data class AppListSections(
     val pinned: List<AppListEntry>,
@@ -24,9 +24,9 @@ data class AppListSections(
  * Filters [apps] by label, package name or UID and splits the result into the
  * pinned section and the normal power-ranked list.
  *
- * Pinned entries are sorted alphabetically (not by power) so the same app
- * appears in the same position when the user switches reports. They are not
- * repeated in [AppListSections.apps].
+ * Both sections preserve the order of [apps], which is ranked by device power
+ * in mAh, so pinning only moves an app into the pinned section and never
+ * reorders it. Pinned entries are not repeated in [AppListSections.apps].
  */
 internal fun buildAppListSections(
     apps: List<AppUsage>,
@@ -45,12 +45,7 @@ internal fun buildAppListSections(
         needle.isEmpty() || entry.matches(needle)
     }
 
-    val pinned = entries
-        .filter { it.usage.app.name.orEmpty() in pinnedNames }
-        .sortedWith(
-            compareBy<AppListEntry> { it.displayName.lowercase(Locale.US) }
-                .thenBy { it.usage.app.name.orEmpty() },
-        )
+    val pinned = entries.filter { it.usage.app.name.orEmpty() in pinnedNames }
     val remaining = entries.filter { it.usage.app.name.orEmpty() !in pinnedNames }
     return AppListSections(pinned = pinned, apps = remaining)
 }

@@ -37,5 +37,15 @@
   may be reused freely, with attribution preserved in the repository history.
 - The Shizuku permission screen layout and vector icons are adapted from Traffic
   Light's `UsagePermissionRequest.kt`.
-- The bundled `google_sans_flex.ttf` font comes from Traffic Light; use is
-  covered by the same GPL-3.0 project and font terms.
+- The bundled `google_sans_flex.ttf` font comes from Traffic Light.
+- Google Sans Flex, Copyright 2015 Google LLC. Licensed under the SIL Open Font
+  License, Version 1.1 (https://openfontlicense.org); the copyright, trademark
+  and license records are retained in the font's `name` table.
+- The bundled copy is axis-pinned to the weights this app uses, which shrinks it
+  from 1.4 MB to 240 KB. Regenerate it from the pristine variable font:
+
+  ```bash
+  python3 -m fontTools.varLib.instancer google_sans_flex.ttf \
+    wdth=100 GRAD=0 ROND=0 slnt=0 wght=400:700 \
+    -o app/src/main/res/font/google_sans_flex.ttf
+  ```

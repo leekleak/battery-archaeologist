@@ -152,7 +152,20 @@ class ShizukuGateway(
         }.getOrDefault(false)
     }
 
-    suspend fun captureCheckin(): ShellResult = runShell(CHECKIN_COMMAND, timeoutSeconds = 180)
+    /**
+     * Captures battery stats in checkin format.
+     *
+     * The default includes the `9,h,...` history needed by the Timeline.
+     * Continuous tracking passes false to use the lighter `--checkin` form,
+     * which contains the app/system sections without the growing history.
+     */
+    suspend fun captureCheckin(
+        includeHistory: Boolean = true,
+        timeoutSeconds: Long = 180,
+    ): ShellResult = runShell(
+        if (includeHistory) CHECKIN_COMMAND else CHECKIN_NO_HISTORY_COMMAND,
+        timeoutSeconds = timeoutSeconds,
+    )
 
     suspend fun resetBatteryStats(): ShellResult = runShell(RESET_COMMAND, timeoutSeconds = 60)
 
@@ -272,6 +285,7 @@ class ShizukuGateway(
         private val SERVICE_BIND_TIMEOUT_MS = 15_000L.milliseconds
         private const val MAX_STDERR_CHARS = 1_000_000
         private const val CHECKIN_COMMAND = "dumpsys batterystats -c"
+        private const val CHECKIN_NO_HISTORY_COMMAND = "dumpsys batterystats --checkin"
         private const val RESET_COMMAND = "dumpsys batterystats --reset"
     }
 }

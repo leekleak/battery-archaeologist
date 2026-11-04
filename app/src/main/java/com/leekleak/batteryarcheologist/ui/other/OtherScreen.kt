@@ -9,15 +9,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.leekleak.batteryarcheologist.R
+import com.leekleak.batteryarcheologist.data.ContinuousReport
 import com.leekleak.batteryarcheologist.data.ReportData
 import com.leekleak.batteryarcheologist.ui.components.FancySectionCard
 import com.leekleak.batteryarcheologist.ui.components.ParserNoticeCard
 import com.leekleak.batteryarcheologist.ui.components.SummaryRow
 import com.leekleak.batteryarcheologist.ui.components.formatBytes
+import com.leekleak.batteryarcheologist.ui.components.formatTimestamp
 
 /**
  * Other tab: one battery card plus the parser/file internals that do not fit
@@ -36,6 +37,11 @@ fun OtherScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { BatteryCard(report) }
+
+        val continuous = report.continuous
+        if (continuous != null) {
+            item { ContinuousDetailsCard(continuous) }
+        }
 
         val hasFailures =
             report.historyFailure != null || report.checkinFailure != null
@@ -57,7 +63,80 @@ fun OtherScreen(
             }
         }
 
-        item { ReportDetailsCard(report) }
+        item { ReportDetailsCard(report, latestSnapshotOnly = continuous != null) }
+    }
+}
+
+/**
+ * Session-level metadata that the synthetic timeline cannot show: sampling
+ * cadence, coverage and storage. The cards below it describe only the latest
+ * system snapshot captured inside this session.
+ */
+@Composable
+private fun ContinuousDetailsCard(continuous: ContinuousReport) {
+    val log = continuous.log
+    val unknownTime = stringResource(R.string.label_unknown_time)
+
+    FancySectionCard(
+        modifier = Modifier.testTag("continuous_details"),
+        title = stringResource(R.string.tracking_other_title),
+    ) {
+        SummaryRow(
+            stringResource(R.string.tracking_label_session),
+            continuous.sessionName,
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_started),
+            formatTimestamp(continuous.startedAt, unknownTime),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_ended),
+            continuous.endedAt
+                ?.let { formatTimestamp(it, unknownTime) }
+                ?: stringResource(R.string.tracking_session_open),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_interval),
+            formatInterval(log.intervalMs),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_samples),
+            "%,d".format(log.sampleCount),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_expected),
+            "%,d".format(log.expectedSampleCount),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_gaps),
+            log.gapCount.toString(),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_resets),
+            log.resetCount.toString(),
+        )
+        SummaryRow(
+            stringResource(R.string.tracking_label_storage),
+            formatBytes(continuous.storageBytes),
+        )
+        continuous.lastError?.let { message ->
+            Text(
+                text = stringResource(R.string.tracking_last_error_value, message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Sampling cadence as minutes when it divides evenly, otherwise seconds. */
+@Composable
+private fun formatInterval(intervalMs: Long): String {
+    val seconds = (intervalMs / 1_000L).coerceAtLeast(0L)
+    return if (seconds >= 60L && seconds % 60L == 0L) {
+        stringResource(R.string.tracking_interval_minutes, seconds / 60L)
+    } else {
+        stringResource(R.string.tracking_interval_seconds, seconds)
     }
 }
 
@@ -88,15 +167,6 @@ private fun BatteryCard(report: ReportData) {
     FancySectionCard(
         modifier = Modifier.testTag("system_summary"),
         title = stringResource(R.string.system_battery),
-        subtitle = if (stats != null) {
-            pluralStringResource(
-                R.plurals.system_apps_in_report,
-                stats.app.size,
-                stats.app.size,
-            )
-        } else {
-            stringResource(R.string.system_stats_unavailable)
-        },
     ) {
         SummaryRow(stringResource(R.string.system_capacity), capacityText)
         if (battery != null) {
@@ -114,7 +184,10 @@ private fun BatteryCard(report: ReportData) {
 
 /** Always-expanded parser and file metadata for the current report. */
 @Composable
-private fun ReportDetailsCard(report: ReportData) {
+private fun ReportDetailsCard(
+    report: ReportData,
+    latestSnapshotOnly: Boolean = false,
+) {
     val snapshot = report.snapshot
     val warnings = (report.checkin?.warnings?.size ?: 0) +
         (report.history?.warnings?.size ?: 0)
@@ -133,8 +206,15 @@ private fun ReportDetailsCard(report: ReportData) {
 
     FancySectionCard(
         title = stringResource(R.string.system_report_details),
-        subtitle = stringResource(R.string.system_report_details_subtitle),
     ) {
+        if (latestSnapshotOnly) {
+            Text(
+                text = stringResource(R.string.tracking_other_snapshot_note),
+                modifier = Modifier.testTag("continuous_snapshot_note"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         SummaryRow(
             stringResource(R.string.system_checkin_version),
             checkinVersion?.toString() ?: stringResource(R.string.label_unknown),

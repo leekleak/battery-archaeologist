@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -131,29 +132,44 @@ fun AppDetailContent(
                 stringResource(R.string.apps_wakeups),
                 app.apk?.wakeups?.let(::formatCount) ?: "—",
             )
-            SummaryRow(
-                stringResource(R.string.apps_camera),
-                formatSeconds(app.camera?.total_time_msec ?: 0f),
-            )
-            SummaryRow(
-                stringResource(R.string.apps_audio),
-                formatSeconds(app.audio?.total_time_msec ?: 0f),
-            )
-            SummaryRow(
-                stringResource(R.string.apps_flashlight),
-                formatSeconds(app.flashlight?.total_time_msec ?: 0f),
-            )
+            if (!usage.continuous) {
+                SummaryRow(
+                    stringResource(R.string.apps_camera),
+                    formatSeconds(app.camera?.total_time_msec ?: 0f),
+                )
+                SummaryRow(
+                    stringResource(R.string.apps_audio),
+                    formatSeconds(app.audio?.total_time_msec ?: 0f),
+                )
+                SummaryRow(
+                    stringResource(R.string.apps_flashlight),
+                    formatSeconds(app.flashlight?.total_time_msec ?: 0f),
+                )
+            }
         }
 
-        FancySectionCard(title = stringResource(R.string.apps_section_network)) {
-            SummaryRow(
-                stringResource(R.string.apps_mobile_traffic),
-                formatByteCount(mobileBytes),
-            )
-            SummaryRow(
-                stringResource(R.string.apps_wifi_traffic),
-                formatByteCount(wifiBytes),
-            )
+        if (!usage.continuous) {
+            FancySectionCard(title = stringResource(R.string.apps_section_network)) {
+                SummaryRow(
+                    stringResource(R.string.apps_mobile_traffic),
+                    formatByteCount(mobileBytes),
+                )
+                SummaryRow(
+                    stringResource(R.string.apps_wifi_traffic),
+                    formatByteCount(wifiBytes),
+                )
+            }
+        } else {
+            FancySectionCard(
+                title = stringResource(R.string.apps_section_continuous),
+                modifier = Modifier.testTag("app_detail_continuous_note"),
+            ) {
+                Text(
+                    text = stringResource(R.string.apps_continuous_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -275,6 +291,30 @@ private fun AppDetailSheetDarkPreview() {
         ) {
             AppDetailContent(
                 usage = previewAppUsage(),
+                displayLabel = "Example Video",
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "App detail continuous",
+    showBackground = true,
+    widthDp = 411,
+    heightDp = 820,
+)
+@Composable
+private fun AppDetailContinuousPreview() {
+    BatteryArcheologistTheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            AppDetailContent(
+                usage = previewAppUsage().copy(continuous = true),
                 displayLabel = "Example Video",
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
