@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="branding/icon.svg" width="160" alt="Battery Archeologist icon"/>
+  <img src="branding/icon.svg" width="160" alt="Battery Archaeologist icon"/>
   <br>
-  <h1>Battery Archeologist</h1> 
+  <h1>Battery Archaeologist</h1> 
   <h3>Battery usage analyzer</h3>
 </div>
 
